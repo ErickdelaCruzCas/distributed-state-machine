@@ -1,0 +1,28 @@
+# sbt
+target/
+project/target/
+project/project/
+.bloop/
+
+# IDE
+.idea/
+.bsp/
+.metals/
+.vscode/
+*.swp
+*.swo
+*.iml
+metals.sbt
+
+# Scala
+*.class
+*.log
+
+# Environment
+.env
+
+# Docker volumes (local development data)
+postgres_data/
+
+# OS
+.DS_Store

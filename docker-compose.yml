@@ -1,0 +1,69 @@
+services:
+  # PostgreSQL - Event store and read models
+  postgres:
+    image: postgres:15-alpine
+    container_name: payment-postgres
+    environment:
+      POSTGRES_DB: payment_workflows
+      POSTGRES_USER: payment_user
+      POSTGRES_PASSWORD: payment_pass
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payment_user -d payment_workflows"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - payment-network
+
+  # Temporal Server (all-in-one development setup)
+  temporal:
+    image: temporalio/auto-setup:1.22.4
+    container_name: payment-temporal
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - DB=postgresql
+      - DB_PORT=5432
+      - POSTGRES_USER=payment_user
+      - POSTGRES_PWD=payment_pass
+      - POSTGRES_SEEDS=postgres
+    ports:
+      - "7233:7233"   # Temporal gRPC
+      - "8233:8233"   # Temporal Web UI
+    healthcheck:
+      test: ["CMD", "tctl", "--address", "temporal:7233", "workflow", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - payment-network
+
+  # Temporal Web UI (separate for better control)
+  temporal-ui:
+    image: temporalio/ui:2.21.3
+    container_name: payment-temporal-ui
+    depends_on:
+      temporal:
+        condition: service_healthy
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+      - TEMPORAL_CORS_ORIGINS=http://localhost:3000
+    ports:
+      - "8080:8080"
+    networks:
+      - payment-network
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  payment-network:
+    driver: bridge
